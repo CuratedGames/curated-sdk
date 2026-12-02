@@ -35,7 +35,31 @@ curated-content-builder.exe list-depots --app-id 1000
 
 The same IDs are in the admin under [Game Build > Depots](/admin/game-build/depots).
 
-## 3. Upload
+## 3. Prepare the client build
+
+Grouping developer tools in the game repository under a `DevTools` folder is a good practice that
+helps keep things organized. Keep `prepare_client_build_for_Curated.sh` there with your other
+upload helpers, separate from the game project.
+
+The script takes the build version number. On macOS, Linux, and Windows, open a terminal in the
+directory that contains the script. When the file is not already executable, mark it once with
+`chmod +x`, then run it:
+
+```bash
+chmod +x prepare_client_build_for_Curated.sh
+./prepare_client_build_for_Curated.sh 1.2.3
+```
+
+Replace `1.2.3` with your build version. `chmod +x` is the usual extra step on macOS and Linux.
+Git Bash and WSL on Windows use the same two commands. From PowerShell, if `bash` is Git Bash:
+
+```powershell
+bash .\prepare_client_build_for_Curated.sh 1.2.3
+```
+
+The script prepares the files you then pass to Content Builder with `--content` or `content_root`.
+
+## 4. Upload
 
 ```bat
 curated-content-builder.exe upload ^
@@ -54,7 +78,7 @@ What happens:
    with `--chunk-size` and `--concurrency`.
 3. Registers the build on the depot. It does not set it live.
 
-## 4. Set the build live
+## 5. Set the build live
 
 Open [Game Build > Builds](/admin/game-build/builds) in the admin, pick **Default** or **Beta**,
 and set the build live on that channel.
@@ -65,6 +89,11 @@ Put the settings in a TOML file and run `upload --script <file>`. Paths are rela
 script.
 
 <<< @/../tooling/content-builder/examples/simple_app_build.toml#script{toml}
+
+`filename = "depot.zip"` is not required. Content Builder still reads `filename` from the script
+and from `--filename`, and the upload does not send that name. A build is no longer one zip
+file: each file under `content_root` is uploaded on its own. A script that keeps the line and a
+script that omits it upload the same files.
 
 ## Environment variables
 

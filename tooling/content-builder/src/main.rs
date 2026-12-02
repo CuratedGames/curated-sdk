@@ -79,7 +79,7 @@ enum Commands {
         /// Build description.
         #[arg(long)]
         desc: Option<String>,
-        /// File name recorded with the build when it is registered (optional).
+        /// Optional file name from this flag or the script `filename` field. The upload does not send it.
         #[arg(long)]
         filename: Option<String>,
         /// Staging folder; blobs go under `<build-output>/.cas-staging`. Default: `output` next to --content.

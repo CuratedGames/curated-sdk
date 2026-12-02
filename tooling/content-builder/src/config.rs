@@ -21,7 +21,8 @@ pub struct BuildScript {
     /// Depot ID `<app_id>_<NN>` (defaults to the base depot `<app_id>_00`).
     #[serde(default)]
     pub depot_id: Option<String>,
-    /// File name recorded with the build (optional).
+    /// Optional file name. The CLI reads it and the upload does not send it.
+    /// Builds are separate files, not one zip, so `depot.zip` is not required.
     #[serde(default)]
     pub filename: Option<String>,
     /// Depot mappings. The first entry's depot_id is used when the top-level one is missing.
