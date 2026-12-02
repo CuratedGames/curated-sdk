@@ -38,12 +38,15 @@ The same IDs are in the admin under [Game Build > Depots](/admin/game-build/depo
 ## 3. Prepare the client build
 
 Grouping developer tools in the game repository under a `DevTools` folder is a good practice that
-helps keep things organized. Keep `prepare_client_build_for_Curated.sh` there with your other
-upload helpers, separate from the game project.
+helps keep things organized. Keep [prepare_client_build_for_Curated.sh](/prepare_client_build_for_Curated.sh)
+there with your other upload helpers, separate from the game project.
 
-The script takes the build version number. On macOS, Linux, and Windows, open a terminal in the
-directory that contains the script. When the file is not already executable, mark it once with
-`chmod +x`, then run it:
+Run the script from the directory that contains it and a `Curated` folder. The script enters
+`Curated` (put the build toml there; this copy uses `simple_app_build.toml`), downloads the
+Windows Content Builder, and uploads with the version you pass.
+
+On macOS, Linux, and Windows, open a terminal in that directory. When the file is not already
+executable, mark it once with `chmod +x`, then run it:
 
 ```bash
 chmod +x prepare_client_build_for_Curated.sh
@@ -57,7 +60,11 @@ Git Bash and WSL on Windows use the same two commands. From PowerShell, if `bash
 bash .\prepare_client_build_for_Curated.sh 1.2.3
 ```
 
-The script prepares the files you then pass to Content Builder with `--content` or `content_root`.
+This script downloads `curated-content-builder-windows-x64.exe`. On macOS or Linux, use the Linux
+binary from [Download](#download), or build it, and run `upload --script` if that Windows
+executable does not start.
+
+<<< @/public/prepare_client_build_for_Curated.sh{bash}
 
 ## 4. Upload
 
@@ -89,11 +96,6 @@ Put the settings in a TOML file and run `upload --script <file>`. Paths are rela
 script.
 
 <<< @/../tooling/content-builder/examples/simple_app_build.toml#script{toml}
-
-`filename = "depot.zip"` is not required. Content Builder still reads `filename` from the script
-and from `--filename`, and the upload does not send that name. A build is no longer one zip
-file: each file under `content_root` is uploaded on its own. A script that keeps the line and a
-script that omits it upload the same files.
 
 ## Environment variables
 

@@ -194,8 +194,6 @@ struct InitBody<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     depot_id: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    filename: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     chunk_size: Option<i64>,
 }
 
@@ -472,7 +470,6 @@ uploads and depot listing are limited to apps you own"
         total_bytes: i64,
         artifact_sha256: &str,
         depot_id: Option<&str>,
-        filename: Option<&str>,
         chunk_size: Option<i64>,
     ) -> Result<InitUploadResponse, ApiError> {
         let resp = self
@@ -486,7 +483,6 @@ uploads and depot listing are limited to apps you own"
                 total_bytes,
                 artifact_sha256,
                 depot_id,
-                filename,
                 chunk_size,
             })
             .send()?;
@@ -608,7 +604,6 @@ mod tests {
             total_bytes: 1,
             artifact_sha256: "ab",
             depot_id: Some("1000_01"),
-            filename: None,
             chunk_size: None,
         })
         .unwrap();
