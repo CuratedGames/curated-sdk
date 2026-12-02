@@ -35,6 +35,9 @@ export default defineConfig({
   lang: "en-US",
   base: "/",
   cleanUrls: true,
+  // docs/public/prepare_client_build_for_Curated.sh is a real file. VitePress only
+  // knows markdown routes, so the download link looks dead without this.
+  ignoreDeadLinks: ["/prepare_client_build_for_Curated.sh"],
   // Public docs: an explicit allow plus a sitemap so the docs host is
   // discoverable on the curated.games domain property.
   sitemap: { hostname: siteUrl },

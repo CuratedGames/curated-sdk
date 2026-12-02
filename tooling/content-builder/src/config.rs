@@ -21,10 +21,6 @@ pub struct BuildScript {
     /// Depot ID `<app_id>_<NN>` (defaults to the base depot `<app_id>_00`).
     #[serde(default)]
     pub depot_id: Option<String>,
-    /// Optional file name. The CLI reads it and the upload does not send it.
-    /// Builds are separate files, not one zip, so `depot.zip` is not required.
-    #[serde(default)]
-    pub filename: Option<String>,
     /// Depot mappings. The first entry's depot_id is used when the top-level one is missing.
     #[serde(default)]
     pub depots: Vec<DepotMapping>,
@@ -190,6 +186,14 @@ recursive = true
         assert_eq!(script.app_id, 1000);
         assert_eq!(script.depot_id.as_deref(), Some("1000_00"));
         assert_eq!(script.version, "1.0.0");
+    }
+
+    #[test]
+    fn ignores_removed_filename_key() {
+        let (_dir, path) = write_script(
+            "app_id = 1000\ncontent_root = \"c\"\nversion = \"1\"\nfilename = \"depot.zip\"\n",
+        );
+        load_build_script(&path).unwrap();
     }
 
     #[test]

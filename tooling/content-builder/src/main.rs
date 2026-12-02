@@ -79,9 +79,6 @@ enum Commands {
         /// Build description.
         #[arg(long)]
         desc: Option<String>,
-        /// Optional file name from this flag or the script `filename` field. The upload does not send it.
-        #[arg(long)]
-        filename: Option<String>,
         /// Staging folder; blobs go under `<build-output>/.cas-staging`. Default: `output` next to --content.
         #[arg(long)]
         build_output: Option<PathBuf>,
@@ -242,7 +239,6 @@ fn run(cli: Cli) -> Result<(), String> {
             version,
             depot_id,
             desc,
-            filename,
             build_output,
             chunk_size,
             concurrency,
@@ -261,7 +257,6 @@ fn run(cli: Cli) -> Result<(), String> {
                         app_id,
                     )?,
                     desc: desc.or(s.desc),
-                    filename: filename.or(s.filename),
                     build_output: build_output.or(s.build_output),
                     chunk_size,
                     concurrency,
@@ -274,7 +269,6 @@ fn run(cli: Cli) -> Result<(), String> {
                     version: version.ok_or("--version is required without --script")?,
                     depot_id: parse_depot_id(depot_id.as_deref(), app_id)?,
                     desc,
-                    filename,
                     build_output,
                     chunk_size,
                     concurrency,

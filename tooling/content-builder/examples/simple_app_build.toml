@@ -13,8 +13,6 @@ version = "1.0.0"
 # When omitted, the build goes to <app_id>_00.
 depot_id = "1000_00"
 
-filename = "depot.zip"
-
 [[depots]]
 depot_id = "1000_00"
 local_path = "*"

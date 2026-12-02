@@ -23,7 +23,6 @@ pub struct UploadOptions {
     /// Depot ID `<app_id>_<NN>`. `None`: the base depot `<app_id>_00`.
     pub depot_id: Option<String>,
     pub desc: Option<String>,
-    pub filename: Option<String>,
     pub build_output: Option<PathBuf>,
     /// Explicit chunk size. `None`: measure bandwidth and pick within server limits.
     pub chunk_size: Option<i64>,
@@ -629,7 +628,6 @@ mod tests {
             version: "1.0.0".into(),
             depot_id: None,
             desc: None,
-            filename: Some("win.zip".into()),
             build_output: Some(PathBuf::from("C:/game/output")),
             chunk_size: None,
             concurrency: None,
