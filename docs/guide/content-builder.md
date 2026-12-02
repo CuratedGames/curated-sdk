@@ -1,7 +1,9 @@
 # Content Builder
 
 `curated-content-builder` uploads your game files into a depot of an app you own, including
-drafts and titles still in review. After the upload, you set the build live in the admin.
+drafts and titles still in review. A build script records the app, the depot, and the folder of
+game files. After you sign in once, `prepare_client_build_for_Curated.sh` can download the
+builder and run that upload for you. You then set the build live in the admin.
 
 ## Download
 
@@ -14,18 +16,62 @@ cd tooling\content-builder
 cargo build --release
 ```
 
-## 1. Sign in
+`prepare_client_build_for_Curated.sh` downloads the Windows binary for you. Use this section when
+you want the Linux binary, or when you run `curated-content-builder` yourself.
+
+## Sign in
+
+Pass the account password with `--password`:
+
+```bat
+curated-content-builder.exe login --login you@studio.com --password "your password"
+```
+
+Leave `--password` off to type the password at the `Password:` prompt:
 
 ```bat
 curated-content-builder.exe login --login you@studio.com
 ```
 
-Omit `--password` to type it at a prompt. In bash, `!` inside double quotes is history expansion:
-single-quote a password that contains `!`, or use the prompt. The session is saved to
-`%USERPROFILE%\.curated\credentials.json` (`~/.curated/credentials.json` elsewhere). Check it with
-`whoami`, remove it with `logout`.
+In bash, `!` inside double quotes is history expansion. Single-quote a password that contains `!`:
 
-## 2. Find the depot ID
+```bash
+curated-content-builder login --login you@studio.com --password 'secret!'
+```
+
+`login` also reads `CURATED_PASSWORD` (and `CURATED_LOGIN`, `CURATED_EMAIL`, or
+`CURATED_USERNAME`) when the matching flag is absent. See [Environment variables](#environment-variables).
+
+The session is saved to `%USERPROFILE%\.curated\credentials.json`
+(`~/.curated/credentials.json` elsewhere). Later commands, including the upload inside
+`prepare_client_build_for_Curated.sh`, use that saved session. Check it with `whoami`, remove it
+with `logout`.
+
+## Prepare the build script
+
+A build script is a TOML file of upload settings. `upload --script <file>` reads it, so the app,
+the depot, and the folder of game files stay in one place. Paths in the file are relative to the
+script file.
+
+`prepare_client_build_for_Curated.sh` runs `upload --script simple_app_build.toml`, so that file
+has to sit in the `Curated` folder described in the next section. You can also call `upload`
+with flags and skip the file. Both are under [Upload](#upload).
+
+| Field | Required | What it sets |
+| --- | --- | --- |
+| `app_id` | yes | App you own. |
+| `content_root` | yes | Folder of game files to upload. |
+| `version` | yes | Version label shown in the admin. `--version` on the upload replaces it for that run. The shell script passes your argument as `--version`. |
+| `depot_id` | no | Depot ID `<app_id>_<NN>`. When omitted, the build goes to the base depot `<app_id>_00`. |
+| `desc` | no | Description stored with the build. |
+| `build_output` | no | Staging folder. Blobs go under `<build_output>/.cas-staging`. When omitted, staging is `output` next to the content folder. |
+| `[[depots]]` | no | When top-level `depot_id` is omitted, the first entry's `depot_id` is used. |
+
+`local_path`, `depot_path`, and `recursive` may stay inside `[[depots]]`. The upload sends every
+file under `content_root`, including subfolders, and keeps each file's path.
+
+A flag on the `upload` command replaces the same field in the script: `--app-id`, `--content`,
+`--version`, `--depot-id`, `--desc`, `--build-output`.
 
 Every depot has an ID `<app_id>_<NN>`. `<app_id>_00` is the base depot.
 
@@ -35,38 +81,78 @@ curated-content-builder.exe list-depots --app-id 1000
 
 The same IDs are in the admin under [Game Build > Depots](/admin/game-build/depots).
 
-## 3. Prepare the client build
+This is the example script. `content_root = "../content"` and `build_output = "../output"` are
+paths relative to the TOML file.
+
+<<< @/../tooling/content-builder/examples/simple_app_build.toml#script{toml}
+
+## Organize your build environment
 
 Grouping developer tools in the game repository under a `DevTools` folder is a good practice that
-helps keep things organized. Keep [prepare_client_build_for_Curated.sh](/prepare_client_build_for_Curated.sh)
-there with your other upload helpers, separate from the game project.
+helps keep things organized. Keep them separate from the game project.
 
-Run the script from the directory that contains it and a `Curated` folder. The script enters
-`Curated` (put the build toml there; this copy uses `simple_app_build.toml`), downloads the
-Windows Content Builder, and uploads with the version you pass.
+`prepare_client_build_for_Curated.sh` starts in the folder that contains the script, then enters
+`./Curated`, where the build script lives. The example TOML above points `content_root` at
+`../content` and `build_output` at `../output`, which are the folders beside `Curated`.
 
-On macOS, Linux, and Windows, open a terminal in that directory. When the file is not already
-executable, mark it once with `chmod +x`, then run it:
+```text
+DevTools/
+├── prepare_client_build_for_Curated.sh
+├── Curated/
+│   ├── simple_app_build.toml
+│   └── prebuilt/
+│       └── curated-content-builder.exe
+├── content/
+│   └── (the built game files)
+└── output/
+```
+
+- `prepare_client_build_for_Curated.sh` sits in `DevTools`, beside `Curated`.
+- `simple_app_build.toml` sits in `Curated`. Replace that name in the shell script if your build script uses another file name.
+- The built game files sit in `DevTools/content`, because the example sets `content_root = "../content"`.
+- `DevTools/output` is the staging folder from `build_output = "../output"`.
+- `Curated/prebuilt/curated-content-builder.exe` is created when the shell script runs. It downloads the Windows builder there.
+
+## Upload
+
+Sign in before either example. Both use the session saved by [Sign in](#sign-in).
+
+### prepare_client_build_for_Curated.sh
+
+The bash script below is [prepare_client_build_for_Curated.sh](/prepare_client_build_for_Curated.sh).
+It starts with `#!/bin/bash`. From `DevTools`, after you are signed in, it downloads the Windows
+Content Builder into `Curated/prebuilt` and uploads `Curated/simple_app_build.toml` with the
+version you pass:
 
 ```bash
 chmod +x prepare_client_build_for_Curated.sh
 ./prepare_client_build_for_Curated.sh 1.2.3
 ```
 
-Replace `1.2.3` with your build version. `chmod +x` is the usual extra step on macOS and Linux.
-Git Bash and WSL on Windows use the same two commands. From PowerShell, if `bash` is Git Bash:
+Replace `1.2.3` with your build version. That argument is the `--version` sent to `upload`, so it
+replaces `version` in the TOML for this run. `chmod +x` is the usual extra step on macOS and
+Linux. Git Bash and WSL on Windows use the same two commands. From PowerShell, if `bash` is Git
+Bash:
 
 ```powershell
 bash .\prepare_client_build_for_Curated.sh 1.2.3
 ```
 
 This script downloads `curated-content-builder-windows-x64.exe`. On macOS or Linux, use the Linux
-binary from [Download](#download), or build it, and run `upload --script` if that Windows
+binary from [Download](#download) and the Content Builder example below when that Windows
 executable does not start.
 
 <<< @/public/prepare_client_build_for_Curated.sh{bash}
 
-## 4. Upload
+### Content Builder
+
+Run `upload` yourself when you already have the binary. From `DevTools`, with the example layout:
+
+```bat
+curated-content-builder.exe upload --script Curated\simple_app_build.toml --version 1.2.3
+```
+
+The same upload with flags, and no build script:
 
 ```bat
 curated-content-builder.exe upload ^
@@ -76,36 +162,41 @@ curated-content-builder.exe upload ^
   --version 1.2.3
 ```
 
-Without `--depot-id`, the build goes to the base depot `<app_id>_00`.
+Without `--depot-id` and without `depot_id` in a script, the build goes to the base depot
+`<app_id>_00`.
 
 What happens:
 
 1. Checks the depot ID and that you own the app.
 2. Uploads only the files Curated does not have yet. Override chunk size and parallel uploads
    with `--chunk-size` and `--concurrency`.
-3. Registers the build on the depot. It does not set it live.
+3. Registers the build on the depot. Set it live in the admin, in the next section.
 
-## 5. Set the build live
+## Set the build live
 
 Open [Game Build > Builds](/admin/game-build/builds) in the admin, pick **Default** or **Beta**,
 and set the build live on that channel.
 
-## Build scripts
-
-Put the settings in a TOML file and run `upload --script <file>`. Paths are relative to the
-script.
-
-<<< @/../tooling/content-builder/examples/simple_app_build.toml#script{toml}
-
 ## Environment variables
 
-| Variable | Purpose |
-| --- | --- |
-| `CURATED_API_BASE` | API origin (default `https://api.curated.games`) |
-| `CURATED_TOKEN` | Session token (skips the credentials file) |
-| `CURATED_DEPOT_ID` | Default `--depot-id` for `upload` |
-| `CURATED_LOGIN`, `CURATED_EMAIL`, `CURATED_USERNAME` | Login identity |
-| `CURATED_PASSWORD` | Login password |
-| `CURATED_CREDENTIALS_PATH` | Alternate credentials file |
+Content Builder reads these variables itself when the command starts. A flag on that command
+wins over the variable of the same setting. The TOML file does not contain them, and
+`prepare_client_build_for_Curated.sh` does not read them. The shell script only passes `--script`
+and `--version`. The builder it starts then reads the variables, and uses the session file from
+`login` when `CURATED_TOKEN` is unset.
+
+| Variable | Read by | What it fills |
+| --- | --- | --- |
+| `CURATED_LOGIN` | `login` | `--login` |
+| `CURATED_EMAIL` | `login` | `--email` |
+| `CURATED_USERNAME` | `login` | `--username` |
+| `CURATED_PASSWORD` | `login` | `--password`. With neither this variable nor `--password`, `login` prompts when the terminal can read a password. |
+| `CURATED_API_BASE` | `login`, `list-depots`, `upload` | `--api-base`. On `list-depots` and `upload`, an unset variable uses the API origin saved at login. |
+| `CURATED_TOKEN` | `list-depots`, `upload` | `--token`. When unset, those commands use the token saved by `login`. |
+| `CURATED_DEPOT_ID` | `upload` | `--depot-id`. This wins over `depot_id` in the build script. |
+| `CURATED_CREDENTIALS_PATH` | `login`, `logout`, `whoami`, `list-depots`, `upload` | Path of the session file, read when the command loads or saves that file. Default `%USERPROFILE%\.curated\credentials.json` (`~/.curated/credentials.json` elsewhere). |
+
+`login` takes `--login`, then `--email`, then `--username` when more than one identity is set.
+The default API origin is `https://api.curated.games`.
 
 All flags: [Content Builder CLI reference](/reference/content-builder).
