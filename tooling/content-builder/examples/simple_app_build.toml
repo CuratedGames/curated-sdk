@@ -1,5 +1,5 @@
 # Example Curated content builder depot upload script.
-# region script
+# #region script
 # Paths are relative to this file unless absolute.
 # prepare_client_build_for_Curated.sh passes --version over the placeholder below.
 
@@ -18,4 +18,4 @@ depot_id = "1000_00" #replace this with your depot's ID
 local_path = "*"
 depot_path = "."
 recursive = true
-#endregion script
+# #endregion script
