@@ -1,4 +1,5 @@
 # Example Curated content builder depot upload script.
+# region script
 # Paths are relative to this file unless absolute.
 # prepare_client_build_for_Curated.sh passes --version over the placeholder below.
 
@@ -10,10 +11,11 @@ version = "0.0.0"
 
 # Target depot by depot ID `<app_id>_<NN>` (you can see it in admin Game Build > Depots, or
 # `curated-content-builder list-depots --app-id <app_id>`).When omitted, the build goes to <app_id>_00.
-depot_id = "1000_01" #replace this with your depot's ID
+depot_id = "1000_00" #replace this with your depot's ID
 
 [[depots]]
-depot_id = "1000_01" #replace this with your depot's ID
+depot_id = "1000_00" #replace this with your depot's ID
 local_path = "*"
 depot_path = "."
 recursive = true
+#endregion script
