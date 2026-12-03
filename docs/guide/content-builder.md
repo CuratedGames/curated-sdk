@@ -1,11 +1,15 @@
 # Content Builder
 
-`curated-content-builder` uploads your game files into a depot of an app you own, including
-drafts and titles still in review. A build script records the app, the depot, and the folder of
-game files. After you sign in once, `prepare_client_build_for_Curated.sh` can download the
-builder and run that upload for you. You then set the build live in the admin.
+In order to playtest and release your game, you need to upload builds into depots of the application and set them live in one or more release channels.
+The `curated-content-builder` uploads your game files into a depot of an app you own. A build script records the app, the depot, and the folder of game files. After you sign in once, you can use `prepare_client_build_for_Curated.sh` (which you can find below) to automatically download the latest
+content builder and make it run that upload for you. You then set the build live in the administration panel.
 
 ## Download
+
+::: tip
+`prepare_client_build_for_Curated.sh` downloads the Windows binary for you. Refer to this section when
+you want the Linux binary, or when you run `curated-content-builder` yourself.
+:::
 
 Take the binary from [Releases](https://github.com/CuratedGames/curated-sdk/releases/tag/%SDK_TAG%):
 `curated-content-builder-windows-x64.exe` or `curated-content-builder-linux-x64`. Or build it
@@ -15,9 +19,6 @@ Take the binary from [Releases](https://github.com/CuratedGames/curated-sdk/rele
 cd tooling\content-builder
 cargo build --release
 ```
-
-`prepare_client_build_for_Curated.sh` downloads the Windows binary for you. Use this section when
-you want the Linux binary, or when you run `curated-content-builder` yourself.
 
 ## Sign in
 
@@ -33,7 +34,7 @@ Leave `--password` off to type the password at the `Password:` prompt:
 curated-content-builder.exe login --login you@studio.com
 ```
 
-In bash, `!` inside double quotes is history expansion. Single-quote a password that contains `!`:
+In bash, `!` inside double quotes is history expansion. Make sure to single-quote a password that contains `!`:
 
 ```bash
 curated-content-builder login --login you@studio.com --password 'secret!'
@@ -49,8 +50,7 @@ with `logout`.
 
 ## Prepare the build script
 
-A build script is a TOML file of upload settings. `upload --script <file>` reads it, so the app,
-the depot, and the folder of game files stay in one place. Paths in the file are relative to the
+A build script is a TOML file of upload settings. The content-builder's `upload --script <file>` reads it, so the configuration of the app, depot, and folder of game files stays in one place. Paths in the file are relative to the
 script file.
 
 `prepare_client_build_for_Curated.sh` runs `upload --script simple_app_build.toml`, so that file
@@ -88,11 +88,7 @@ paths relative to the TOML file.
 
 ## Organize your build environment
 
-Grouping developer tools in the game repository under a `DevTools` folder is a good practice that
-helps keep things organized. Keep them separate from the game project.
-
-`prepare_client_build_for_Curated.sh` starts in the folder that contains the script, then enters
-`./Curated`, where the build script lives. The example TOML above points `content_root` at
+It's recommended to group developer tools in the game repository under a `DevTools` folder, which is a good practice that helps keep things organized. If you setup a DevTools folder in this way, you'll benefit from the automation of `prepare_client_build_for_Curated.sh` . The example TOML above points `content_root` at
 `../content` and `build_output` at `../output`, which are the folders beside `Curated`.
 
 ```text
@@ -115,14 +111,23 @@ DevTools/
 
 ## Upload
 
+::: tip
 Sign in before either example. Both use the session saved by [Sign in](#sign-in).
+:::
 
 ### prepare_client_build_for_Curated.sh
 
-The bash script below is [prepare_client_build_for_Curated.sh](/prepare_client_build_for_Curated.sh).
-It starts with `#!/bin/bash`. From `DevTools`, after you are signed in, it downloads the Windows
-Content Builder into `Curated/prebuilt` and uploads `Curated/simple_app_build.toml` with the
-version you pass:
+The bash script below is `prepare_client_build_for_Curated.sh`, a useful example script that automates most of the upload work for you and that you can extend or modify to meet your needs. You don't have to use it, but it can make uploading to crated as simple as running one command.
+
+The version of the script below starts in the folder that contains the script, then enters `./Curated`, where the build script lives, and downloads `curated-content-builder-windows-x64.exe`. 
+
+::: tip
+On macOS or Linux, use the Linux binary from [Download](#download) instead and rever to the "Content Builder" section below.
+:::
+
+<<< @/public/prepare_client_build_for_Curated.sh{bash}
+
+From `DevTools`, after you are signed in, it downloads the Windows Content Builder into `Curated/prebuilt` and uploads `Curated/simple_app_build.toml` with the version you pass:
 
 ```bash
 chmod +x prepare_client_build_for_Curated.sh
@@ -130,20 +135,12 @@ chmod +x prepare_client_build_for_Curated.sh
 ```
 
 Replace `1.2.3` with your build version. That argument is the `--version` sent to `upload`, so it
-replaces `version` in the TOML for this run. `chmod +x` is the usual extra step on macOS and
-Linux. Git Bash and WSL on Windows use the same two commands. From PowerShell, if `bash` is Git
-Bash:
+replaces `version` in the TOML for this run.
+`chmod +x` is needed only the first time to grant execution permissions to the script. Git Bash and WSL on Windows use the same two commands. From PowerShell, if `bash` is Git Bash:
 
 ```powershell
 bash .\prepare_client_build_for_Curated.sh 1.2.3
 ```
-
-This script downloads `curated-content-builder-windows-x64.exe`. On macOS or Linux, use the Linux
-binary from [Download](#download) and the Content Builder example below when that Windows
-executable does not start.
-
-<<< @/public/prepare_client_build_for_Curated.sh{bash}
-
 ### Content Builder
 
 Run `upload` yourself when you already have the binary. From `DevTools`, with the example layout:
@@ -180,10 +177,7 @@ and set the build live on that channel.
 ## Environment variables
 
 Content Builder reads these variables itself when the command starts. A flag on that command
-wins over the variable of the same setting. The TOML file does not contain them, and
-`prepare_client_build_for_Curated.sh` does not read them. The shell script only passes `--script`
-and `--version`. The builder it starts then reads the variables, and uses the session file from
-`login` when `CURATED_TOKEN` is unset.
+wins over the variable of the same setting. The `prepare_client_build_for_Curated.sh` does not read them. The shell script only passes `--script` and `--version`. The builder it starts then reads the variables, and uses the session file from `login` when `CURATED_TOKEN` is unset.
 
 | Variable | Read by | What it fills |
 | --- | --- | --- |
