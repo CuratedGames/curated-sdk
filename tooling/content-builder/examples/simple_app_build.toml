@@ -7,7 +7,7 @@ app_id = 1000 #replace this with your application's ID
 desc = "My game build" #replace this with something like "<game name> <platform> build"
 content_root = "../Build" #this is where the files of your build to upload are
 build_output = "../output"
-version = "0.0.0"
+version = "1.0.0"
 
 # Target depot by depot ID `<app_id>_<NN>` (you can see it in admin Game Build > Depots, or
 # `curated-content-builder list-depots --app-id <app_id>`).When omitted, the build goes to <app_id>_00.
