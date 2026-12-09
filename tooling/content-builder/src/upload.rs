@@ -140,8 +140,7 @@ fn staging_dir(opts: &UploadOptions) -> PathBuf {
     }
 }
 
-/// Values of the current API's `cas/limits`, used when that call fails. Multipart stays off
-/// because the API that answers may not have the multipart routes.
+/// Values of the API's `cas/limits`, used when that call fails.
 fn fallback_cas_limits() -> CasLimits {
     CasLimits {
         max_objects_per_missing_request: 500,
@@ -150,22 +149,12 @@ fn fallback_cas_limits() -> CasLimits {
         max_concurrent_puts: MAX_CONCURRENCY as u32,
         presign_ttl_seconds: 3600,
         codecs: vec!["zstd".into(), "identity".into()],
-        max_single_put_bytes: None,
-        multipart: None,
-    }
-}
-
-/// APIs without multipart advertise 2000 objects per `cas/missing` request and check them one
-/// by one, which runs past Cloudflare's 100 s limit. Their batches are capped at this size.
-const OLDER_API_MAX_MISSING_BATCH: usize = 500;
-
-/// Objects per `cas/missing` request: the advertised limit, capped for older APIs.
-fn missing_batch_size(limits: &CasLimits) -> usize {
-    let advertised = (limits.max_objects_per_missing_request as usize).max(1);
-    if limits.multipart.is_some() {
-        advertised
-    } else {
-        advertised.min(OLDER_API_MAX_MISSING_BATCH)
+        max_single_put_bytes: 8_388_608,
+        multipart: MultipartLimits {
+            part_size_bytes: 8_388_608,
+            max_parts: 640,
+            max_part_urls_per_request: 100,
+        },
     }
 }
 
@@ -410,17 +399,14 @@ pub struct PendingObject {
     pub blob_path: PathBuf,
 }
 
-/// Split objects into whole-blob PUTs and multipart uploads. Without advertised multipart
-/// support every object is a single PUT.
+/// Split objects into whole-blob PUTs and multipart uploads.
 pub fn plan_uploads(
     objects: Vec<PendingObject>,
     limits: &CasLimits,
 ) -> (Vec<PendingObject>, Vec<PendingObject>) {
-    let Some(mp) = limits.multipart.as_ref() else {
-        return (objects, Vec::new());
-    };
-    let threshold = limits.max_single_put_bytes.unwrap_or(mp.part_size_bytes);
-    objects.into_iter().partition(|o| o.size <= threshold)
+    objects
+        .into_iter()
+        .partition(|o| o.size <= limits.max_single_put_bytes)
 }
 
 fn object_step(verb: &str, o: &PendingObject) -> String {
@@ -536,33 +522,21 @@ fn put_single(ctx: &UploadCtx, o: &PendingObject, mut signed: SignedUrl) -> Resu
     Ok(())
 }
 
-enum MultipartOutcome {
-    Uploaded,
-    /// The API advertised multipart but has no such route: upload with one PUT instead.
-    Unsupported,
-}
-
 fn upload_multipart(
     ctx: &UploadCtx,
     o: &PendingObject,
     mp: &MultipartLimits,
-) -> Result<MultipartOutcome, UploadError> {
-    let created = match with_retry(&ctx.policy, &object_step("starting multipart upload of", o), || {
+) -> Result<(), UploadError> {
+    let created = with_retry(&ctx.policy, &object_step("starting multipart upload of", o), || {
         ctx.client.cas_multipart_create(ctx.app_id, &o.object, o.size)
-    }) {
-        Ok(c) => c,
-        Err(e) if matches!(e.source.status(), Some(404 | 405)) => {
-            return Ok(MultipartOutcome::Unsupported)
-        }
-        Err(e) => return Err(e.into()),
-    };
+    })?;
     let result = upload_parts(ctx, o, mp, &created.upload_id, created.part_size_bytes, created.part_count);
     if result.is_err() {
         let _ = ctx
             .client
             .cas_multipart_abort(ctx.app_id, &o.object, &created.upload_id);
     }
-    result.map(|()| MultipartOutcome::Uploaded)
+    result
 }
 
 /// Byte range `[start, end)` of 1-based part `n`.
@@ -689,24 +663,8 @@ fn upload_objects(
     for batch in single.chunks(url_batch) {
         upload_single_batch(ctx, batch)?;
     }
-    let Some(mp) = limits.multipart.as_ref() else {
-        return Ok(());
-    };
-    let mut fallback = Vec::new();
-    for (i, o) in large.iter().enumerate() {
-        match upload_multipart(ctx, o, mp)? {
-            MultipartOutcome::Uploaded => {}
-            MultipartOutcome::Unsupported => {
-                eprintln!(
-                    "The API has no multipart upload route; sending the remaining large objects with one PUT each"
-                );
-                fallback.extend(large[i..].iter().cloned());
-                break;
-            }
-        }
-    }
-    for batch in fallback.chunks(url_batch) {
-        upload_single_batch(ctx, batch)?;
+    for o in &large {
+        upload_multipart(ctx, o, &limits.multipart)?;
     }
     Ok(())
 }
@@ -772,7 +730,7 @@ pub fn run_upload_with(
         resolve_cas_concurrency_with(client, opts.app_id, &opts, &policy)?;
     eprintln!("Upload plan: concurrency={concurrency}");
 
-    let batch = missing_batch_size(&limits);
+    let batch = (limits.max_objects_per_missing_request as usize).max(1);
     eprintln!(
         "Checking which of {} objects Curated already has (batches of {batch})",
         all_refs.len()
@@ -797,19 +755,13 @@ pub fn run_upload_with(
 
     if !to_upload.is_empty() {
         let (single, large) = plan_uploads(to_upload, &limits);
-        let mut plan = format!(
-            "Uploading {uploaded_objects} objects ({}), {reused_objects} already on Curated: {} with one PUT each",
+        eprintln!(
+            "Uploading {uploaded_objects} objects ({}), {reused_objects} already on Curated: {} with one PUT each, {} in parts of {}",
             mib(upload_bytes),
-            single.len()
+            single.len(),
+            large.len(),
+            mib(limits.multipart.part_size_bytes)
         );
-        if let Some(mp) = limits.multipart.as_ref() {
-            plan.push_str(&format!(
-                ", {} in parts of {}",
-                large.len(),
-                mib(mp.part_size_bytes)
-            ));
-        }
-        eprintln!("{plan}");
         let progress = Progress::new(uploaded_objects, upload_bytes);
         let ctx = UploadCtx {
             client,
@@ -1136,31 +1088,9 @@ mod tests {
         assert_eq!(u.len(), 1);
     }
 
-    fn limits(missing: u32, multipart: bool) -> CasLimits {
-        CasLimits {
-            max_objects_per_missing_request: missing,
-            max_single_put_bytes: multipart.then_some(8_388_608),
-            multipart: multipart.then_some(MultipartLimits {
-                part_size_bytes: 8_388_608,
-                max_parts: 640,
-                max_part_urls_per_request: 100,
-            }),
-            ..fallback_cas_limits()
-        }
-    }
-
     #[test]
-    fn missing_batches_follow_advertised_limit_and_cap_older_apis() {
-        assert_eq!(missing_batch_size(&limits(500, true)), 500);
-        assert_eq!(missing_batch_size(&limits(300, true)), 300);
-        assert_eq!(missing_batch_size(&limits(2000, false)), 500);
-        assert_eq!(missing_batch_size(&limits(100, false)), 100);
-        assert_eq!(missing_batch_size(&fallback_cas_limits()), 500);
-    }
-
-    #[test]
-    fn cas_limits_parse_with_and_without_multipart() {
-        let new: CasLimits = serde_json::from_str(
+    fn cas_limits_parse_the_advertised_multipart_block() {
+        let limits: CasLimits = serde_json::from_str(
             r#"{"max_objects_per_missing_request":500,"max_objects_per_upload_url_request":100,
                 "max_object_bytes":5368709120,"max_concurrent_puts":8,"presign_ttl_seconds":3600,
                 "lease_ttl_seconds":3600,"codecs":["zstd","identity"],"max_single_put_bytes":8388608,
@@ -1168,15 +1098,9 @@ mod tests {
                 "max_register_files":100000,"max_register_request_bytes":33554432}"#,
         )
         .unwrap();
-        assert_eq!(new.max_single_put_bytes, Some(8_388_608));
-        assert_eq!(new.multipart.unwrap().max_part_urls_per_request, 100);
-        let old: CasLimits = serde_json::from_str(
-            r#"{"max_objects_per_missing_request":2000,"max_objects_per_upload_url_request":100,
-                "max_object_bytes":5368709120,"max_concurrent_puts":8,"presign_ttl_seconds":3600}"#,
-        )
-        .unwrap();
-        assert!(old.multipart.is_none());
-        assert!(old.max_single_put_bytes.is_none());
+        assert_eq!(limits.max_objects_per_missing_request, 500);
+        assert_eq!(limits.max_single_put_bytes, 8_388_608);
+        assert_eq!(limits.multipart, fallback_cas_limits().multipart);
     }
 
     fn pending(size: u64) -> PendingObject {
@@ -1193,12 +1117,9 @@ mod tests {
     #[test]
     fn plan_uploads_sends_objects_over_single_put_limit_to_multipart() {
         let objects = vec![pending(1), pending(8_388_608), pending(8_388_609)];
-        let (single, large) = plan_uploads(objects.clone(), &limits(500, true));
+        let (single, large) = plan_uploads(objects, &fallback_cas_limits());
         assert_eq!(single.iter().map(|o| o.size).collect::<Vec<_>>(), vec![1, 8_388_608]);
         assert_eq!(large.iter().map(|o| o.size).collect::<Vec<_>>(), vec![8_388_609]);
-        let (single, large) = plan_uploads(objects, &limits(2000, false));
-        assert_eq!(single.len(), 3);
-        assert!(large.is_empty());
     }
 
     #[test]

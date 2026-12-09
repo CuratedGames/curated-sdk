@@ -135,12 +135,9 @@ pub struct CasLimits {
     pub presign_ttl_seconds: u32,
     #[serde(default)]
     pub codecs: Vec<String>,
-    /// Largest object sent with one PUT. Larger objects use multipart. Absent on older APIs.
-    #[serde(default)]
-    pub max_single_put_bytes: Option<u64>,
-    /// Present when the API has the `cas/multipart/*` routes.
-    #[serde(default)]
-    pub multipart: Option<MultipartLimits>,
+    /// Largest object sent with one PUT. Larger objects use multipart.
+    pub max_single_put_bytes: u64,
+    pub multipart: MultipartLimits,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]

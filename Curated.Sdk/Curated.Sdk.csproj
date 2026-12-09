@@ -7,7 +7,7 @@
     <RootNamespace>Curated.Sdk</RootNamespace>
     <AssemblyName>Curated.Sdk</AssemblyName>
     <Description>Curated game client: launcher authentication, entitlement checks, achievements, stats, friends, presence, in-game purchase authorization, and the store overlay. The launcher syncs Cloud Save. No third-party dependencies; netstandard2.1 for Unity and Godot.</Description>
-    <Version>1.11.0</Version>
+    <Version>1.11.1</Version>
     <Authors>ABELA Corp</Authors>
     <Company>ABELA Corp</Company>
     <Product>Curated SDK</Product>

@@ -16,10 +16,6 @@ type MultipartUpload = (String, String, u64, HashMap<u32, Vec<u8>>);
 
 #[derive(Default)]
 struct Mock {
-    /// Advertise `multipart` in `cas/limits`.
-    advertise_multipart: bool,
-    /// Serve the `cas/multipart/*` routes.
-    multipart_routes: bool,
     /// Answer this many `cas/missing` calls with 524 before answering normally.
     missing_524s: usize,
     /// Answer this many single PUTs with 503 first.
@@ -67,21 +63,19 @@ fn handle(state: &Shared, base: &str, method: &str, path: &str, body: &[u8]) -> 
     let builds = "/games/app/1000/builds";
     match (method, path) {
         ("GET", "/games") => json_reply(200, json!([{ "app_id": 1000 }])),
-        ("GET", p) if p == format!("{builds}/cas/limits") => {
-            let mut limits = json!({
+        ("GET", p) if p == format!("{builds}/cas/limits") => json_reply(
+            200,
+            json!({
                 "max_objects_per_missing_request": 3,
                 "max_objects_per_upload_url_request": 2,
                 "max_object_bytes": 5_368_709_120u64,
                 "max_concurrent_puts": 4,
                 "presign_ttl_seconds": 3600,
                 "codecs": ["zstd", "identity"],
-            });
-            if m.advertise_multipart {
-                limits["max_single_put_bytes"] = json!(PART);
-                limits["multipart"] = json!({ "part_size_bytes": PART, "max_parts": 640, "max_part_urls_per_request": 2 });
-            }
-            json_reply(200, limits)
-        }
+                "max_single_put_bytes": PART,
+                "multipart": { "part_size_bytes": PART, "max_parts": 640, "max_part_urls_per_request": 2 },
+            }),
+        ),
         ("POST", p) if p == format!("{builds}/cas/missing") => {
             if m.missing_524s > 0 {
                 m.missing_524s -= 1;
@@ -123,11 +117,6 @@ fn handle(state: &Shared, base: &str, method: &str, path: &str, body: &[u8]) -> 
                 })
                 .collect();
             json_reply(200, json!({ "uploads": uploads }))
-        }
-        ("POST", p)
-            if p.starts_with(&format!("{builds}/cas/multipart/")) && !m.multipart_routes =>
-        {
-            json_reply(404, json!({ "error": "not found" }))
         }
         ("POST", p) if p == format!("{builds}/cas/multipart/create") => {
             let size = parsed["compressed_size_bytes"].as_u64().unwrap();
@@ -359,8 +348,6 @@ fn multipart_upload_with_retries_reaches_register() {
     let dir = tempfile::tempdir().unwrap();
     write_content(&dir.path().join("content"));
     let (base, state) = start(Mock {
-        advertise_multipart: true,
-        multipart_routes: true,
         missing_524s: 1,
         put_503s: 2,
         part_drops: 1,
@@ -396,43 +383,10 @@ fn multipart_upload_with_retries_reaches_register() {
 }
 
 #[test]
-fn falls_back_to_single_put_when_multipart_routes_are_missing() {
-    let dir = tempfile::tempdir().unwrap();
-    write_content(&dir.path().join("content"));
-    let (base, state) = start(Mock {
-        advertise_multipart: true,
-        multipart_routes: false,
-        ..Mock::default()
-    });
-    upload(&base, dir.path()).unwrap();
-    let m = state.lock().unwrap();
-    assert_eq!(m.registered_files, 7);
-    let big = noise(5 * PART - 120, 7);
-    assert!(m.objects.values().any(|v| *v == big));
-    assert!(m.log.iter().any(|l| l.starts_with("PUT /put/identity/")));
-}
-
-#[test]
-fn older_api_without_multipart_uses_single_puts() {
-    let dir = tempfile::tempdir().unwrap();
-    write_content(&dir.path().join("content"));
-    let (base, state) = start(Mock::default());
-    upload(&base, dir.path()).unwrap();
-    let m = state.lock().unwrap();
-    assert_eq!(m.registered_files, 7);
-    assert!(!m.log.iter().any(|l| l.contains("multipart")));
-    assert_eq!(m.missing_batches, vec![3, 3]);
-}
-
-#[test]
 fn second_upload_reuses_every_object() {
     let dir = tempfile::tempdir().unwrap();
     write_content(&dir.path().join("content"));
-    let (base, state) = start(Mock {
-        advertise_multipart: true,
-        multipart_routes: true,
-        ..Mock::default()
-    });
+    let (base, state) = start(Mock { ..Mock::default() });
     upload(&base, dir.path()).unwrap();
     state.lock().unwrap().log.clear();
     let again = upload(&base, dir.path()).unwrap();
