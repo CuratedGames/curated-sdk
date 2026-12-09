@@ -11,6 +11,8 @@ they affect this package.
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-09
+
 ### Removed
 
 - C# SDK: `Cloud.SyncOnLaunchAsync`, `Cloud.SyncOnQuitAsync`, and `CloudSyncResult` are removed. The Curated launcher syncs Cloud Save on launch and on exit. A game does not call the SDK. Rebuilt Unity `Plugins/Curated.Sdk.dll`.
@@ -166,7 +168,8 @@ they affect this package.
 
 - Initial Curated.Sdk public API: launcher auth, entitlements, achievements, Cloud Save, friends and presence
 
-[Unreleased]: https://github.com/CuratedGames/curated-sdk/compare/v1.10.3...HEAD
+[Unreleased]: https://github.com/CuratedGames/curated-sdk/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/CuratedGames/curated-sdk/compare/v1.10.3...v1.11.0
 [1.10.3]: https://github.com/CuratedGames/curated-sdk/compare/v1.10.2...v1.10.3
 [1.10.2]: https://github.com/CuratedGames/curated-sdk/compare/v1.10.1...v1.10.2
 [1.10.1]: https://github.com/CuratedGames/curated-sdk/compare/v1.10.0...v1.10.1

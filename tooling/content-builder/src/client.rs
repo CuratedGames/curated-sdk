@@ -27,6 +27,62 @@ impl std::fmt::Display for ApiError {
 
 impl std::error::Error for ApiError {}
 
+impl ApiError {
+    pub fn status(&self) -> Option<u16> {
+        match self {
+            ApiError::Status { status, .. } => Some(*status),
+            ApiError::Http(e) => e.status().map(|s| s.as_u16()),
+            ApiError::Message(_) => None,
+        }
+    }
+
+    /// Worth trying again: HTTP 5xx (Cloudflare 52x included), 429, timeouts, and dropped
+    /// or refused connections. Every Content Builder call is safe to repeat.
+    pub fn is_retryable(&self) -> bool {
+        match self {
+            ApiError::Status { status, .. } => *status >= 500 || *status == 429,
+            ApiError::Http(e) => {
+                e.is_timeout()
+                    || e.is_connect()
+                    || e.is_request()
+                    || e.is_body()
+                    || e.status().is_some_and(|s| s.is_server_error() || s.as_u16() == 429)
+            }
+            ApiError::Message(_) => false,
+        }
+    }
+
+    /// The server or proxy ran out of time (5xx or a client-side timeout), as opposed to a
+    /// refused connection or rate limit. A smaller request may get through.
+    pub fn is_slow_answer(&self) -> bool {
+        match self {
+            ApiError::Status { status, .. } => *status >= 500,
+            ApiError::Http(e) => e.is_timeout() || e.status().is_some_and(|s| s.is_server_error()),
+            ApiError::Message(_) => false,
+        }
+    }
+
+    /// One-line form for retry notices.
+    pub fn short(&self) -> String {
+        match self {
+            ApiError::Status { status, .. } => format!("HTTP {status}"),
+            ApiError::Http(e) if e.is_timeout() => "request timed out".into(),
+            ApiError::Http(e) if e.is_connect() => "could not connect".into(),
+            other => other.to_string(),
+        }
+    }
+}
+
+/// Longest wait for one Curated API call. Cloudflare cuts proxied requests at about 100 s.
+pub const API_TIMEOUT: Duration = Duration::from_secs(90);
+/// Register sends the whole manifest, so allow extra time for the request body.
+pub const REGISTER_TIMEOUT: Duration = Duration::from_secs(180);
+
+/// Timeout for a PUT of `bytes` straight to the object store: one minute plus 64 KiB/s.
+pub fn transfer_timeout(bytes: u64) -> Duration {
+    Duration::from_secs(60 + bytes / 65_536)
+}
+
 impl From<reqwest::Error> for ApiError {
     fn from(value: reqwest::Error) -> Self {
         ApiError::Http(value)
@@ -79,6 +135,49 @@ pub struct CasLimits {
     pub presign_ttl_seconds: u32,
     #[serde(default)]
     pub codecs: Vec<String>,
+    /// Largest object sent with one PUT. Larger objects use multipart. Absent on older APIs.
+    #[serde(default)]
+    pub max_single_put_bytes: Option<u64>,
+    /// Present when the API has the `cas/multipart/*` routes.
+    #[serde(default)]
+    pub multipart: Option<MultipartLimits>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct MultipartLimits {
+    pub part_size_bytes: u64,
+    pub max_parts: u32,
+    pub max_part_urls_per_request: u32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct MultipartCreated {
+    pub upload_id: String,
+    pub part_size_bytes: u64,
+    pub part_count: u32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct PartUrl {
+    pub part_number: u32,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct PartUrlsResponse {
+    pub parts: Vec<PartUrl>,
+    #[serde(default = "default_part_url_ttl")]
+    pub ttl_seconds: u32,
+}
+
+fn default_part_url_ttl() -> u32 {
+    3600
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct CompletedPart {
+    pub part_number: u32,
+    pub etag: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -221,6 +320,36 @@ struct CasUploadUrlsBody<'a> {
 }
 
 #[derive(Debug, Serialize)]
+struct MultipartCreateBody<'a> {
+    sha256: &'a str,
+    codec: &'a str,
+    compressed_size_bytes: u64,
+}
+
+#[derive(Debug, Serialize)]
+struct MultipartPartUrlsBody<'a> {
+    sha256: &'a str,
+    codec: &'a str,
+    upload_id: &'a str,
+    part_numbers: &'a [u32],
+}
+
+#[derive(Debug, Serialize)]
+struct MultipartCompleteBody<'a> {
+    sha256: &'a str,
+    codec: &'a str,
+    upload_id: &'a str,
+    parts: &'a [CompletedPart],
+}
+
+#[derive(Debug, Serialize)]
+struct MultipartAbortBody<'a> {
+    sha256: &'a str,
+    codec: &'a str,
+    upload_id: &'a str,
+}
+
+#[derive(Debug, Serialize)]
 struct ManifestFileBody<'a> {
     path: &'a str,
     sha256: &'a str,
@@ -312,6 +441,7 @@ impl ApiClient {
         let resp = self
             .http
             .get(self.url("/games"))
+            .timeout(API_TIMEOUT)
             .header(AUTHORIZATION, self.bearer()?)
             .send()?;
         if !resp.status().is_success() {
@@ -337,6 +467,7 @@ uploads and depot listing are limited to apps you own"
         let resp = self
             .http
             .get(self.url(&format!("/games/app/{app_id}/depots")))
+            .timeout(API_TIMEOUT)
             .header(AUTHORIZATION, self.bearer()?)
             .send()?;
         if !resp.status().is_success() {
@@ -349,6 +480,7 @@ uploads and depot listing are limited to apps you own"
         let resp = self
             .http
             .get(self.url(&format!("/games/app/{app_id}/builds/cas/limits")))
+            .timeout(API_TIMEOUT)
             .header(AUTHORIZATION, self.bearer()?)
             .send()?;
         if !resp.status().is_success() {
@@ -374,6 +506,7 @@ uploads and depot listing are limited to apps you own"
         let resp = self
             .http
             .post(self.url(&format!("/games/app/{app_id}/builds/cas/missing")))
+            .timeout(API_TIMEOUT)
             .header(AUTHORIZATION, self.bearer()?)
             .json(&body)
             .send()?;
@@ -402,6 +535,7 @@ uploads and depot listing are limited to apps you own"
         let resp = self
             .http
             .post(self.url(&format!("/games/app/{app_id}/builds/cas/upload-urls")))
+            .timeout(API_TIMEOUT)
             .header(AUTHORIZATION, self.bearer()?)
             .json(&body)
             .send()?;
@@ -416,6 +550,7 @@ uploads and depot listing are limited to apps you own"
         let resp = self
             .http
             .put(url)
+            .timeout(transfer_timeout(bytes.len() as u64))
             .header(CONTENT_TYPE, content_type)
             .body(bytes.to_vec())
             .send()?;
@@ -423,6 +558,108 @@ uploads and depot listing are limited to apps you own"
             return Err(Self::map_error(resp));
         }
         Ok(())
+    }
+
+    fn post_json<B: Serialize>(&self, path: &str, body: &B) -> Result<Response, ApiError> {
+        let resp = self
+            .http
+            .post(self.url(path))
+            .timeout(API_TIMEOUT)
+            .header(AUTHORIZATION, self.bearer()?)
+            .json(body)
+            .send()?;
+        if !resp.status().is_success() {
+            return Err(Self::map_error(resp));
+        }
+        Ok(resp)
+    }
+
+    /// Start a multipart upload of one CAS object (`cas/multipart/create`).
+    pub fn cas_multipart_create(
+        &self,
+        app_id: i64,
+        object: &CasObjectRef,
+        compressed_size_bytes: u64,
+    ) -> Result<MultipartCreated, ApiError> {
+        let body = MultipartCreateBody {
+            sha256: &object.sha256,
+            codec: &object.codec,
+            compressed_size_bytes,
+        };
+        Ok(self
+            .post_json(&format!("/games/app/{app_id}/builds/cas/multipart/create"), &body)?
+            .json()?)
+    }
+
+    pub fn cas_multipart_part_urls(
+        &self,
+        app_id: i64,
+        object: &CasObjectRef,
+        upload_id: &str,
+        part_numbers: &[u32],
+    ) -> Result<PartUrlsResponse, ApiError> {
+        let body = MultipartPartUrlsBody {
+            sha256: &object.sha256,
+            codec: &object.codec,
+            upload_id,
+            part_numbers,
+        };
+        Ok(self
+            .post_json(&format!("/games/app/{app_id}/builds/cas/multipart/part-urls"), &body)?
+            .json()?)
+    }
+
+    pub fn cas_multipart_complete(
+        &self,
+        app_id: i64,
+        object: &CasObjectRef,
+        upload_id: &str,
+        parts: &[CompletedPart],
+    ) -> Result<(), ApiError> {
+        let body = MultipartCompleteBody {
+            sha256: &object.sha256,
+            codec: &object.codec,
+            upload_id,
+            parts,
+        };
+        self.post_json(&format!("/games/app/{app_id}/builds/cas/multipart/complete"), &body)?;
+        Ok(())
+    }
+
+    pub fn cas_multipart_abort(
+        &self,
+        app_id: i64,
+        object: &CasObjectRef,
+        upload_id: &str,
+    ) -> Result<(), ApiError> {
+        let body = MultipartAbortBody {
+            sha256: &object.sha256,
+            codec: &object.codec,
+            upload_id,
+        };
+        self.post_json(&format!("/games/app/{app_id}/builds/cas/multipart/abort"), &body)?;
+        Ok(())
+    }
+
+    /// PUT one multipart part to its presigned URL and return its `ETag` exactly as sent.
+    /// No `Content-Type`: only `host` is signed.
+    pub fn put_part(&self, url: &str, bytes: Vec<u8>) -> Result<String, ApiError> {
+        let resp = self
+            .http
+            .put(url)
+            .timeout(transfer_timeout(bytes.len() as u64))
+            .body(bytes)
+            .send()?;
+        if !resp.status().is_success() {
+            return Err(Self::map_error(resp));
+        }
+        resp.headers()
+            .get(reqwest::header::ETAG)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string)
+            .ok_or_else(|| {
+                ApiError::Message("object store answered a part upload without an ETag".into())
+            })
     }
 
     pub fn content_upload_limits(&self, app_id: i64) -> Result<UploadLimits, ApiError> {
@@ -552,6 +789,7 @@ uploads and depot listing are limited to apps you own"
         let resp = self
             .http
             .post(self.url(&format!("/games/app/{app_id}/builds")))
+            .timeout(REGISTER_TIMEOUT)
             .header(AUTHORIZATION, self.bearer()?)
             .json(&body)
             .send()?;
@@ -570,6 +808,35 @@ mod tests {
     fn url_joins_without_double_slash() {
         let c = ApiClient::new("http://localhost:8080/", None).unwrap();
         assert_eq!(c.url("/auth/login"), "http://localhost:8080/auth/login");
+    }
+
+    #[test]
+    fn retryable_errors_are_5xx_429_and_network() {
+        let st = |status| ApiError::Status {
+            status,
+            message: String::new(),
+        };
+        for code in [500, 502, 503, 520, 524, 429] {
+            assert!(st(code).is_retryable(), "{code}");
+        }
+        for code in [400, 401, 403, 404, 409] {
+            assert!(!st(code).is_retryable(), "{code}");
+        }
+        assert!(st(524).is_slow_answer());
+        assert!(!st(429).is_slow_answer());
+        assert!(!ApiError::Message("x".into()).is_retryable());
+        let refused = Client::new()
+            .get("http://127.0.0.1:9/")
+            .timeout(Duration::from_secs(5))
+            .send()
+            .unwrap_err();
+        assert!(ApiError::Http(refused).is_retryable());
+    }
+
+    #[test]
+    fn transfer_timeout_grows_with_size() {
+        assert_eq!(transfer_timeout(0), Duration::from_secs(60));
+        assert_eq!(transfer_timeout(8_388_608), Duration::from_secs(188));
     }
 
     #[test]

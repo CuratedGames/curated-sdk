@@ -82,10 +82,13 @@ enum Commands {
         /// Staging folder; blobs go under `<build-output>/.cas-staging`. Default: `output` next to --content.
         #[arg(long)]
         build_output: Option<PathBuf>,
-        /// Chunk size in bytes (64 KiB..32 MiB). Default: adaptive from a short bandwidth probe.
+        /// Typical object size in bytes, used only to pick the default --concurrency. Large files
+        /// are sent in parts of the size the server sets.
         #[arg(long)]
         chunk_size: Option<i64>,
-        /// Parallel chunk PUTs (1..8). Default: adaptive from measured bandwidth.
+        /// Parallel uploads to the object store (1..8, capped by the server). Default: adaptive
+        /// from measured bandwidth. Timeouts, dropped connections and HTTP 5xx answers are retried
+        /// with backoff at any value.
         #[arg(long)]
         concurrency: Option<usize>,
         /// Curated API origin. Default: the one saved by login.

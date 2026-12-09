@@ -165,9 +165,26 @@ Without `--depot-id` and without `depot_id` in a script, the build goes to the b
 What happens:
 
 1. Checks the depot ID and that you own the app.
-2. Uploads only the files Curated does not have yet. Override chunk size and parallel uploads
-   with `--chunk-size` and `--concurrency`.
-3. Registers the build on the depot. Set it live in the admin, in the next section.
+2. Asks Curated which files it does not have yet, in small batches (`Checked 500/6162 objects`).
+3. Uploads only those files, several at a time, straight to the object store. Files larger than
+   the size the server sets (8 MiB today) go up in parts, so no single request carries more
+   than one part. Each finished file prints `Uploaded object <n>/<total>`, and a
+   `Still uploading` line appears every 15 seconds while a large file is on its way.
+4. Registers the build on the depot. Set it live in the admin, in the next section.
+
+### Slow connections and timeouts
+
+Every request is retried on its own with a growing pause (1, 2, 4, 8 and 16 seconds) when the
+connection drops, a request times out, or Curated answers with HTTP 5xx, 429 or Cloudflare's
+524. Each retry prints the step and the attempt number. You do not need to change any setting
+for a slow or unstable connection.
+
+If a step still fails after its retries, the error names that step. Run the same command again:
+files that already reached Curated are skipped, so the upload continues where it stopped. If
+the same step keeps failing, send the error to Curated support.
+
+`--concurrency` sets how many files upload at the same time (default: picked from a short
+bandwidth test). It does not affect timeouts.
 
 ## Set the build live
 
