@@ -1,6 +1,6 @@
 {
   "name": "com.curatedgames.sdk",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "displayName": "Curated SDK",
   "description": "Curated launcher sign-in, ownership checks, achievements, stats, friends, presence, in-game purchase authorization, and the store overlay. The launcher syncs Cloud Save. Init fails closed without ownership. Excluded from dedicated server and WebGL builds.",
   "unity": "2021.3",

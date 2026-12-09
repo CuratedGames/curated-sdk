@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-09
+
+### Removed
+
+- Content Builder: the single-PUT fallback for APIs without multipart upload, and the 500-object `cas/missing` cap for APIs that advertised 2000. api.curated.games serves the multipart routes, so `cas/limits` must advertise `max_single_put_bytes` and `multipart`, and every batch size comes from it. When `cas/limits` cannot be read, the builder uses the values it advertises today (500 per `cas/missing` batch, 8 MiB single PUTs and parts).
+
 ## [1.11.0] - 2026-12-09
 
 ### Added
@@ -206,7 +212,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial Curated.Sdk public API: launcher auth, entitlements, achievements, Cloud Save, friends and presence
 
-[Unreleased]: https://github.com/CuratedGames/curated-sdk/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/CuratedGames/curated-sdk/compare/v1.11.1...HEAD
+[1.11.1]: https://github.com/CuratedGames/curated-sdk/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/CuratedGames/curated-sdk/compare/v1.10.3...v1.11.0
 [1.10.3]: https://github.com/CuratedGames/curated-sdk/compare/v1.10.2...v1.10.3
 [1.10.2]: https://github.com/CuratedGames/curated-sdk/compare/v1.10.1...v1.10.2
