@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-09
+
+### Added
+
+- Content Builder: objects larger than the server's `max_single_put_bytes` (8 MiB today) upload in parts through the `cas/multipart/*` routes, with part URLs requested in batches and renewed before they expire. Part size, part count and batch sizes come from `cas/limits` and the multipart answer. Against an API without multipart (no `multipart` in `cas/limits`, or 404 from `cas/multipart/create`), every object uploads with one PUT as before.
+- Content Builder: progress before the first upload finishes. The upload prints which step it is on, `Checked <n>/<total> objects` after each `cas/missing` batch, the upload plan with sizes, one line per finished object, and a `Still uploading` line every 15 seconds.
+
+### Fixed
+
+- Content Builder: a first upload of a large build failed with `HTTP 524: error code: 524` before any file was sent. `cas/missing` is sent in batches of the advertised size (at most 500 against older APIs that advertise 2000), and a batch that gets HTTP 5xx, 524 or a timeout is retried at half the size.
+- Content Builder: no request was retried. Every API call (ownership check, `cas/limits`, `cas/missing`, `cas/upload-urls`, multipart calls, register) and every blob or part PUT is retried on dropped connections, timeouts, HTTP 5xx, 429 and 524, with a 1, 2, 4, 8, 16 s backoff. API calls time out after 90 s; PUT timeouts grow with the body size. A PUT rejected with 403 (expired URL) gets a new URL once.
+- Content Builder: a step that still fails names that step. On 524 the message says the Curated API did not answer within about 100 seconds, that it is a server-side timeout, and that running the same command again skips what was already uploaded. A register that ends in "version already exists" after a retry says the earlier attempt most likely registered the build.
+- Content Builder docs and `--concurrency` / `--chunk-size` help no longer suggest changing upload settings for timeouts.
+
 ### Removed
 
 - C# SDK: `Cloud.SyncOnLaunchAsync`, `Cloud.SyncOnQuitAsync`, and `CloudSyncResult` are removed. The Curated launcher syncs Cloud Save on launch and on exit. A game does not call the SDK. Rebuilt Unity `Plugins/Curated.Sdk.dll`.
@@ -192,7 +206,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial Curated.Sdk public API: launcher auth, entitlements, achievements, Cloud Save, friends and presence
 
-[Unreleased]: https://github.com/CuratedGames/curated-sdk/compare/v1.10.3...HEAD
+[Unreleased]: https://github.com/CuratedGames/curated-sdk/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/CuratedGames/curated-sdk/compare/v1.10.3...v1.11.0
 [1.10.3]: https://github.com/CuratedGames/curated-sdk/compare/v1.10.2...v1.10.3
 [1.10.2]: https://github.com/CuratedGames/curated-sdk/compare/v1.10.1...v1.10.2
 [1.10.1]: https://github.com/CuratedGames/curated-sdk/compare/v1.10.0...v1.10.1
