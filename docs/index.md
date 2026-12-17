@@ -14,6 +14,9 @@ hero:
     - theme: alt
       text: Developer admin
       link: /admin/
+    - theme: alt
+      text: Account Linking
+      link: /guide/account-linking
 features:
   - title: One SDK per engine
     details: Unity, .NET, Godot 4, Unreal Engine 5, and RPG Maker MZ / MV. Each binding signs the player in, checks ownership, and adds achievements, stats, and more.
@@ -24,4 +27,7 @@ features:
   - title: Generated API reference
     details: Every public member of every binding, built from the source on each release.
     link: /reference/
+  - title: Account Linking
+    details: Another site can ask a player to link their Curated account and receive their Curated ID.
+    link: /guide/account-linking
 ---

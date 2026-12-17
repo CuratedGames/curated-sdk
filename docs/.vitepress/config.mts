@@ -101,6 +101,7 @@ export default defineConfig({
     siteTitle: "Developer Docs",
     nav: [
       { text: "SDK", link: "/guide/" },
+      { text: "Account Linking", link: "/guide/account-linking" },
       { text: "Content Builder", link: "/guide/content-builder" },
       { text: "Admin", link: "/admin/" },
       { text: "API reference", link: "/reference/" },
@@ -138,6 +139,12 @@ export default defineConfig({
             { text: "In-app purchases / Microtransactions", link: "/guide/purchases" },
             { text: "OpenID Connect", link: "/guide/openid" },
             { text: "Migrating from Steam", link: "/guide/migrating-from-steam" },
+          ],
+        },
+        {
+          text: "Account Linking",
+          items: [
+            { text: "Link with Curated", link: "/guide/account-linking" },
           ],
         },
         {
