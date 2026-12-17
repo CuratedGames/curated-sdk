@@ -24,6 +24,7 @@ This repository is source-available under the [Curated SDK License](LICENSE.md).
 | Cloud Save, friends, and presence | [Cloud Save, friends, presence](https://docs.curated.games/guide/cloud-friends-presence) |
 | In-game purchases | [In-game purchases](https://docs.curated.games/guide/purchases) |
 | OpenID Connect | [OpenID Connect](https://docs.curated.games/guide/openid) |
+| Account Linking | [Account Linking](https://docs.curated.games/guide/account-linking) |
 | Migrating from Steam | [Migrating from Steam](https://docs.curated.games/guide/migrating-from-steam) |
 | Content Builder | [Content Builder](https://docs.curated.games/guide/content-builder) |
 | API reference | [Overview](https://docs.curated.games/reference/) |
