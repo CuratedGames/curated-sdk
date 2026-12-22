@@ -1,7 +1,7 @@
 # Cloud Save, friends, presence
 
 Friends and presence are part of the C# API (`Curated.Sdk.dll`): .NET, Unity, and Godot C#.
-Godot GDScript, Unreal, and RPG Maker do not wrap them yet. Call the same HTTP paths from the
+Godot GDScript, Unreal, RPG Maker, and web games do not wrap them yet. Call the same HTTP paths from the
 [OpenAPI file](https://github.com/CuratedGames/curated-sdk/blob/main/contracts/openapi/game-sdk.v1.yaml)
 if you need friends or presence there. Cloud Save is synced by the Curated launcher. A game
 does not call it.
@@ -24,6 +24,9 @@ For each matching file:
 - only in the cloud: the launcher downloads it
 - on neither side: nothing happens
 - on both sides: the newer file is kept
+
+A [web game](./web) keeps `localStorage` with the install. Turning Cloud Save on is enough for
+the launcher to sync that save.
 
 ## Friends and presence
 

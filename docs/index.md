@@ -19,7 +19,7 @@ hero:
       link: /guide/account-linking
 features:
   - title: One SDK per engine
-    details: Unity, .NET, Godot 4, Unreal Engine 5, and RPG Maker MZ / MV. Each binding signs the player in, checks ownership, and adds achievements, stats, and more.
+    details: Unity, .NET, Godot 4, Unreal Engine 5, RPG Maker MZ / MV, and web games. Each binding signs the player in, checks ownership, and adds achievements, stats, and more.
     link: /guide/
   - title: Content Builder
     details: Upload depot builds from the command line, then set them live from the admin.

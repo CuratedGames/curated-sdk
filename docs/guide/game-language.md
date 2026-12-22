@@ -12,6 +12,7 @@ launch check.
 | Godot | `Curated.get_current_game_language()` |
 | Unreal | `UCuratedSubsystem::GetCurrentGameLanguage()` (Blueprint: **Get Current Game Language**) |
 | RPG Maker | `Curated.getCurrentGameLanguage()` |
+| Web | `Curated.getCurrentGameLanguage()` |
 
 <<< @/../Curated.Sdk.Tests/DocsSnippetsTests.cs#game-language{csharp}
 

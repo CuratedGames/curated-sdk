@@ -19,7 +19,8 @@ You need at least one launch option, so the launcher knows what to run. Click **
 option** and fill in:
 
 - **Executable** (required): the file to run, with its path relative to the install folder if it
-  is in a subfolder.
+  is in a subfolder. For a web game this is `index.html`, or another HTML file in the install
+  folder. On Windows the path must end in `.exe` or `.html`.
 - **Arguments**: passed to the executable on launch.
 - **Working Dir**: only if the game must start from a folder other than the install folder.
 - **Description**: shown to players only when more than one option exists for their OS. You can

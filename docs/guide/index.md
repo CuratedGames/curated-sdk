@@ -17,12 +17,16 @@ Current release: **%SDK_VERSION%** ([changelog](/changelog)).
 | Godot 4 (GDScript) | `curated-godot-%SDK_VERSION%.zip` | [Godot 4](./godot) |
 | Unreal Engine 5 | `curated-unreal-%SDK_VERSION%.zip` | [Unreal Engine 5](./unreal) |
 | RPG Maker MZ / MV | `CuratedSDK.js` | [RPG Maker](./rpgmaker) |
+| Web (HTML / Unity WebGL) | Injected by the Curated launcher | [Web games](./web) |
 | Anything else | Implement the contract yourself | [Launch contract](./launch-contract) |
 
 Every package is on [GitHub Releases](https://github.com/CuratedGames/curated-sdk/releases/tag/%SDK_TAG%).
 There is no nuget.org package and no private feed.
 
 ## What every binding does
+
+Web games are different: the launcher adds `window.Curated` and the page calls that. See
+[Web games](./web). Native bindings:
 
 1. Reads the launch variables (`CURATED_LAUNCHER`, `CURATED_APP_ID`, `CURATED_SESSION_TOKEN`, ...).
 2. Calls `GET /auth/me` to verify the session.
