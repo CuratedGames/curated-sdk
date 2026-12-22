@@ -13,6 +13,7 @@ provider, for example Unity Authentication.
 | Godot | `Curated.get_openid_id_token()` |
 | Unreal | `GetOpenIdIdToken(OnDone)` |
 | RPG Maker | `Curated.getOpenIdIdToken()` |
+| Web | `Curated.getOpenIdIdToken()` |
 
 <<< @/../Curated.Sdk.Tests/DocsSnippetsTests.cs#openid{csharp}
 

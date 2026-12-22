@@ -83,6 +83,7 @@ Unity Editor play can show this overlay when a signed-in launcher is running. Se
 | Godot | `Curated.authorize_txn(order_id, trans_id)` |
 | Unreal | `AuthorizeTxn(OrderId, TransId, OnDone)` |
 | RPG Maker | `Curated.authorizeTxn(orderId, transId)` |
+| Web | `Curated.authorizeTxn(orderId, transId)` |
 
 The result is authorized, denied, or error. Error means the overlay was missing, the purchase
 could not be completed, or Curated rejected it. It is not a player denial.

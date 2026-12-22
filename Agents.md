@@ -13,6 +13,7 @@ Download packages from this repository's **Releases** (not nuget.org).
 | Godot 4 addon | [`engines/godot`](engines/godot): Releases ship `curated-godot-<version>.zip` |
 | Unreal Engine 5 plugin | [`engines/unreal`](engines/unreal): Releases ship `curated-unreal-<version>.zip` |
 | RPG Maker MZ / MV plugin | [`engines/rpgmaker`](engines/rpgmaker): Releases ship `CuratedSDK.js` |
+| Web (HTML / Unity WebGL) | No package. The launcher injects `window.Curated`. Guide: [`docs/guide/web.md`](docs/guide/web.md) |
 | C# SDK (.NET, Unity, Godot C#) | [`Curated.Sdk/`](Curated.Sdk): Releases ship DLL, Unity zip, and `.nupkg` |
 | Content Builder CLI | [`tooling/content-builder/`](tooling/content-builder): Windows-first depot upload tool |
 | License | [LICENSE.md](LICENSE.md) (Curated SDK License) |
@@ -149,7 +150,23 @@ Copy `CuratedSDK.js` into `js/plugins/`, add it in the Plugin Manager, and set *
 The title screen waits for the ownership check. Unlock achievements with the
 **Unlock achievement** plugin command or `Curated.unlockAchievement("BOSS_1")`.
 
-## 6. C# features (Achievements, stats, friends, presence, OpenID, purchases, store overlay)
+## 6. Web games
+
+Ship a static build with `index.html`. In admin **Game Build > Installation**, set **Executable**
+to `index.html` for each operating system. Play from launcher 1.12.0 or newer. The page calls
+`window.Curated`:
+
+```js
+const result = await Curated.initFromLauncher(1002);
+if (!result.ok) return;
+await Curated.unlockAchievement("win_level_1");
+```
+
+`Curated` also has `checkEntitlement`, `getCurrentGameLanguage`, `refreshStats`, `setStat`,
+`incrementStat`, `getOpenIdIdToken`, and `authorizeTxn`. Cloud Save still runs in the launcher.
+Browser `localStorage` is kept with the install. See [`docs/guide/web.md`](docs/guide/web.md).
+
+## 7. C# features (Achievements, stats, friends, presence, OpenID, purchases, store overlay)
 
 After `InitFromLauncherAsync` (or `CuratedClient.Init` / `InitAsync` when you already have a
 session). Every init path verifies ownership; game-scoped APIs require `CuratedClient.IsEntitled`:
@@ -213,7 +230,7 @@ Configure Cloud Save path patterns in the Cloud Save tool. The launcher syncs th
 
 ---
 
-## 7. Content Builder CLI (depot upload)
+## 8. Content Builder CLI (depot upload)
 
 Canonical folder: [`tooling/content-builder`](tooling/content-builder). Binary name: `curated-content-builder`.
 

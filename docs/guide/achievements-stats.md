@@ -12,6 +12,7 @@ set there is the name you pass from the game.
 | Godot | `await Curated.unlock_achievement("win_level_1")` |
 | Unreal | `UnlockAchievement("win_level_1", OnUnlocked)` |
 | RPG Maker | `Curated.unlockAchievement("win_level_1")` or the **Unlock achievement** plugin command |
+| Web | `await Curated.unlockAchievement("win_level_1")` |
 
 Unlocking is idempotent. Each call reports whether it newly unlocked the achievement. Newly
 unlocked achievements notify the launcher overlay, so do not draw your own Curated toast.
@@ -31,6 +32,7 @@ game server only.
 | Godot | `set_stat` | `increment_stat` | `store_stats` |
 | Unreal | `SetStat` | `IncrementStat` | |
 | RPG Maker | `setStat` | `incrementStat` | |
+| Web | `setStat` | `incrementStat` | |
 
 Achievements tied to a stat unlock automatically when a write crosses their threshold. The write
 result lists them.

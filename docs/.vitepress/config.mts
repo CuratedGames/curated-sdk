@@ -128,6 +128,7 @@ export default defineConfig({
             { text: "Godot 4", link: "/guide/godot" },
             { text: "Unreal Engine 5", link: "/guide/unreal" },
             { text: "RPG Maker MZ / MV", link: "/guide/rpgmaker" },
+            { text: "Web games", link: "/guide/web" },
           ],
         },
         {
